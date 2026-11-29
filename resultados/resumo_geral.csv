@@ -1,0 +1,7 @@
+condicao,estrategia,precisao@k,precisao_assistivel@k,ndcg@k,ndcg_min@k,assistiveis@k
+com_restricao,maioria,0.2017,0.2017,0.228,0.0562,0.9775
+com_restricao,media,0.2013,0.2013,0.2274,0.0597,0.9775
+com_restricao,menor_infelicidade,0.191,0.191,0.2192,0.0613,0.9775
+sem_restricao,maioria,0.2547,0.0808,0.2714,0.0652,0.345
+sem_restricao,media,0.2568,0.0876,0.277,0.0723,0.3575
+sem_restricao,menor_infelicidade,0.2604,0.0873,0.2777,0.0769,0.3425

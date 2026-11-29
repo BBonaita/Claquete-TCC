@@ -1,0 +1,28 @@
+{
+  "rmse_teste": 0.6941686865776132,
+  "n_treino": 28339,
+  "n_teste": 6884,
+  "usuarios_elegiveis": 385,
+  "provedores": [
+    "Apple TV+",
+    "Globoplay",
+    "Prime Video",
+    "Disney+",
+    "Max",
+    "Netflix",
+    "Paramount+"
+  ],
+  "parametros": {
+    "grupos": 20,
+    "tamanhos": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "k": 5,
+    "semente": 42
+  },
+  "base_sintetica": true,
+  "disponibilidade_coletada_em": "dados sintéticos"
+}

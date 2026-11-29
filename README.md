@@ -1,0 +1,110 @@
+# Claquete
+
+Aplicativo de recomendação de filmes para grupos que considera os streamings
+que o grupo assina no Brasil. Faz parte do TCC *"Recomendação de filmes para
+grupos com restrição de disponibilidade em plataformas de streaming no Brasil"*
+(Sistemas de Informação — UEMG).
+
+## O que o app faz
+
+| Tela | O que tem |
+| --- | --- |
+| Cadastro e login | Nome ou apelido, e-mail, senha, cidade, país, idioma e preferências (filmes/séries, áudio, casa/cinema). Botão de conta de demonstração |
+| Gêneros (1º acesso) | 13 gêneros para escolher, incluindo Dorama |
+| Assistidos (1º acesso) | Grade de pôsteres para marcar o que já viu e gostou, com busca |
+| Grupo | Quem vai assistir (você + convidados) e os streamings que vocês assinam |
+| Avaliar | Notas de 1 a 5 estrelas para cada pessoa do grupo |
+| Como o grupo decide | Filme/série, estratégia (média, menor infelicidade, maioria), filtro de streaming e quantidade |
+| O filme de hoje | Recomendação principal, nota prevista para cada pessoa, outras opções e comparação das estratégias |
+| Detalhes | Trailer, classificação indicativa, gêneros, duração, nota do público, sinopse, direção, elenco e onde assistir |
+| Menu (☰) | Início, nova sessão, histórico de filmes, meus grupos, configurações, tema e sair |
+| Histórico de filmes | Filmes que o grupo escolheu ("Vamos assistir este!"), com data e pessoas; dá para marcar como assistido |
+| Meus grupos | Grupos salvos com as notas de cada pessoa, para usar de novo |
+| Configurações | Perfil, tema noturno/dia, gêneros, assistidos, preferências e localização |
+
+## Como rodar
+
+Precisa do Python 3.10 ou mais novo.
+
+```bash
+python -m venv .venv
+# Windows:      .venv\Scripts\activate
+# Linux/macOS:  source .venv/bin/activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+O navegador abre em `http://localhost:8501`. Para testar rápido, toque em
+**"Entrar com a conta de demonstração"**.
+
+> Já tinha instalado a versão anterior? Rode `pip install -r requirements.txt`
+> de novo: o app agora precisa do Streamlit 1.50 ou mais novo.
+
+Enquanto a base real não for baixada, o app usa `data/exemplo/`, com filmes,
+notas e streamings **inventados**.
+
+### Dados reais
+
+```bash
+python scripts/baixar_movielens.py
+
+# chave gratuita em https://www.themoviedb.org (Configurações > API)
+# Windows (PowerShell):  $env:TMDB_API_KEY="sua_chave"
+# Windows (cmd):         set TMDB_API_KEY=sua_chave
+# Linux/macOS:           export TMDB_API_KEY="sua_chave"
+
+python scripts/coletar_tmdb.py --limite 200   # teste rápido
+python scripts/coletar_tmdb.py                # todos os filmes
+```
+
+A coleta traz título em português, pôster, sinopse, gêneros, duração, nota do
+público, classificação indicativa no Brasil, direção, elenco, trailer e onde
+assistir (assinatura, aluguel e compra). Quem já tinha rodado a versão antiga
+do script pode rodar de novo: ele completa os filmes que faltam.
+
+### Experimento do TCC
+
+```bash
+python scripts/rodar_experimento.py
+```
+
+Resultados em `resultados/`. O protocolo está descrito em
+`recomendador/avaliacao.py`. Não há participantes humanos, só dados públicos e
+anonimizados (Resolução CNS nº 510/2016, art. 1º, parágrafo único).
+
+### Testes
+
+```bash
+python -m pytest -q
+```
+
+## Organização do código
+
+| Pasta / arquivo | Para que serve |
+| --- | --- |
+| `app.py` | Ponto de entrada: tema, login e qual tela mostrar |
+| `interface/` | Telas (`telas_*.py`), peças visuais (`componentes.py`), cores e CSS dos temas (`estilo.py`) e navegação (`base.py`) |
+| `recomendador/modelo.py` | Modelo individual: baseline + fatoração de matrizes (ALS) |
+| `recomendador/agregacao.py` | Estratégias de grupo: média, menor infelicidade e maioria |
+| `recomendador/grupo.py` | Junta modelo, agregação e filtro de streaming |
+| `recomendador/preferencias.py` | Bônus para os gêneros favoritos (só no app, não no experimento) |
+| `recomendador/usuarios.py` | Contas: cadastro, login com senha em hash (PBKDF2) e perfil |
+| `recomendador/avaliacao.py` | Protocolo do experimento e métricas |
+| `scripts/` | Baixar a MovieLens, coletar o TMDB, rodar o experimento, gerar a base de exemplo |
+| `assets/logo-claquete.png` | Logo do app |
+
+## Limitações desta versão
+
+- **Séries e doramas**: aparecem nas preferências, mas as recomendações são só
+  de filmes, porque a MovieLens só tem avaliações de filmes.
+- **Horários de cinema**: não há uma fonte pública e gratuita de sessões dos
+  cinemas do Brasil; a tela mostra a cidade da pessoa e avisa que os horários
+  ainda não estão disponíveis.
+- **Contas**: ficam num arquivo JSON local (`data/usuarios.json`), com a senha
+  guardada só como hash. Use apenas dados de teste (LGPD).
+
+## Créditos
+
+Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
+Os dados de onde assistir são fornecidos pelo JustWatch. Avaliações: MovieLens,
+GroupLens Research (Harper; Konstan, 2015).
