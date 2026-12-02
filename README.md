@@ -9,7 +9,8 @@ grupos com restrição de disponibilidade em plataformas de streaming no Brasil"
 
 | Tela | O que tem |
 | --- | --- |
-| Cadastro e login | Nome ou apelido, e-mail, senha, cidade, país, idioma e preferências (filmes/séries, áudio, casa/cinema). Botão de conta de demonstração |
+| Cadastro e login | Nome ou apelido, e-mail, senha, cidade, país, idioma e preferências (filmes/séries, áudio, casa/cinema). "Manter conectado" (cookie de sessão de 30 dias) e botão de conta de demonstração |
+| Esqueci minha senha | Senha nova com o código enviado por e-mail (se o envio estiver configurado) ou com o código de recuperação mostrado no cadastro |
 | Gêneros (1º acesso) | 13 gêneros para escolher, incluindo Dorama |
 | Assistidos (1º acesso) | Grade de pôsteres para marcar o que já viu e gostou, com busca |
 | Grupo | Quem vai assistir (você + convidados) e os streamings que vocês assinam |
@@ -20,7 +21,8 @@ grupos com restrição de disponibilidade em plataformas de streaming no Brasil"
 | Menu (☰) | Início, nova sessão, histórico de filmes, meus grupos, configurações, tema e sair |
 | Histórico de filmes | Filmes que o grupo escolheu ("Vamos assistir este!"), com data e pessoas; dá para marcar como assistido |
 | Meus grupos | Grupos salvos com as notas de cada pessoa, para usar de novo |
-| Configurações | Perfil, tema noturno/dia, gêneros, assistidos, preferências e localização |
+| Amigos | Achar outras contas pelo e-mail ou pelo código de amigo, pedidos de amizade; amigos entram no grupo com as notas da própria conta |
+| Configurações | Perfil, tema noturno/dia, gêneros, assistidos, preferências, trocar senha, novo código de recuperação e desconectar os outros aparelhos |
 
 ## Como rodar
 
@@ -93,6 +95,25 @@ python -m pytest -q
 | `scripts/` | Baixar a MovieLens, coletar o TMDB, rodar o experimento, gerar a base de exemplo |
 | `assets/logo-claquete.png` | Logo do app |
 
+## Recuperação de senha por e-mail (opcional)
+
+Sem configurar nada, a recuperação funciona com o **código de recuperação** que aparece
+uma vez depois do cadastro (e pode ser gerado de novo em Configurações). Para o app
+também mandar um código de 6 números por e-mail, crie `.streamlit/secrets.toml` (no
+computador) ou cole o mesmo texto em **Settings → Secrets** no Streamlit Cloud:
+
+```toml
+[email]
+servidor = "smtp.gmail.com"
+porta = 465
+usuario = "seuapp@gmail.com"
+senha = "senha de app de 16 letras"
+remetente = "Claquete <seuapp@gmail.com>"
+```
+
+No Gmail, a "senha de app" é criada em Conta Google → Segurança → Verificação em duas
+etapas → Senhas de app. Nunca coloque essa senha no código nem no GitHub.
+
 ## Limitações desta versão
 
 - **Séries e doramas**: aparecem nas preferências, mas as recomendações são só
@@ -100,8 +121,11 @@ python -m pytest -q
 - **Horários de cinema**: não há uma fonte pública e gratuita de sessões dos
   cinemas do Brasil; a tela mostra a cidade da pessoa e avisa que os horários
   ainda não estão disponíveis.
-- **Contas**: ficam num arquivo JSON local (`data/usuarios.json`), com a senha
-  guardada só como hash. Use apenas dados de teste (LGPD).
+- **Contas**: ficam num arquivo JSON local (`data/usuarios.json`), com a senha,
+  os códigos e os tokens de sessão guardados só como hash. Use apenas dados de
+  teste (LGPD). No Streamlit Community Cloud o disco é temporário: quando o app
+  reinicia, as contas criadas lá (e as sessões) se perdem; a conta de
+  demonstração é recriada sozinha.
 
 ## Créditos
 

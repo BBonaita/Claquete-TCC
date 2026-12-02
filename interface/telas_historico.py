@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from .base import ir, recursos, salvar_usuario, usuario
+from .base import ir, recursos, repositorio, salvar_usuario, usuario
 from .componentes import avatar, cabecalho, chips, esc, md, miniatura, nota_br, rotulo_filme, titulo
 
 
@@ -72,6 +72,10 @@ def _avaliar_depois_de_assistir(u, h: dict, n: int) -> None:
             if j == 0:  # a primeira pessoa da sessão é sempre quem está logado
                 u.notas[str(m)] = nota
                 u.assistidos = sorted(set(u.assistidos) | {m})
+            elif nome in h.get("contas", {}):  # amigo com conta: a nota fica na conta dele, não aqui
+                for c in st.session_state["convidados"]:
+                    if c.get("conta") == h["contas"][nome]:
+                        c["avaliacoes"][m] = nota
             else:
                 salva = u.pessoa_salva(nome)
                 avaliacoes = dict(salva["avaliacoes"]) if salva else {}
@@ -113,10 +117,15 @@ def tela_grupos() -> None:
             )
             c1, c2 = st.columns([3, 1])
             if c1.button("Usar este grupo", key=f"grupo_usar_{n}", type="primary", use_container_width=True):
-                st.session_state["convidados"] = [
-                    {"nome": m["nome"], "avaliacoes": {int(k): float(v) for k, v in m["avaliacoes"].items()}}
-                    for m in g["membros"]
-                ]
+                st.session_state["convidados"] = []
+                for m in g["membros"]:
+                    amigo = repositorio().carregar(m["conta"]) if m.get("conta") in u.amigos else None
+                    if amigo is not None:  # amigo com conta: notas atualizadas da conta dele
+                        st.session_state["convidados"].append(
+                            {"nome": amigo.nome, "avaliacoes": amigo.avaliacoes(), "generos": list(amigo.generos), "conta": amigo.email})
+                    else:
+                        st.session_state["convidados"].append(
+                            {"nome": m["nome"], "avaliacoes": {int(k): float(v) for k, v in m["avaliacoes"].items()}})
                 st.session_state["previsoes"] = {}
                 ir("grupo", empilhar=False)
             if c2.button("Excluir", key=f"grupo_excluir_{n}", use_container_width=True):

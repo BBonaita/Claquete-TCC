@@ -8,7 +8,9 @@ import streamlit as st
 
 from recomendador.usuarios import OPCOES_AUDIO, OPCOES_IDIOMA, OPCOES_LOCAL, OPCOES_PAIS, OPCOES_TIPO
 
-from .base import ir, recursos, sair_da_conta, salvar_usuario, usuario, voltar
+from recomendador.usuarios import ErroCadastro
+
+from .base import ir, recarregar_usuario, recursos, repositorio, sair_da_conta, salvar_usuario, usuario, voltar
 from .componentes import avatar, cabecalho, chips, esc, marca, md, poster
 
 TEMAS_ROTULO = {"noturno": "Noturno", "dia": "Dia"}
@@ -30,7 +32,7 @@ def _escolher_tema(chave: str) -> None:
 
 # ----------------------------------------------------------------- menu lateral
 def tela_menu() -> None:
-    u = usuario()
+    u = recarregar_usuario()
     c1, c2 = st.columns([5, 1], vertical_alignment="center")
     c1.markdown(marca(), unsafe_allow_html=True)
     with c2:
@@ -46,6 +48,8 @@ def tela_menu() -> None:
     itens = [
         ("Início", "inicio", ":material/home:"), ("Nova sessão", "nova", ":material/add_circle:"),
         ("Histórico de filmes", "historico", ":material/history:"), ("Meus grupos", "grupos", ":material/group:"),
+        (f"Amigos ({len(u.pedidos_recebidos)} pedido{'s' if len(u.pedidos_recebidos) > 1 else ''})" if u.pedidos_recebidos else "Amigos",
+         "amigos", ":material/person_add:"),
         ("Configurações", "config", ":material/settings:"),
     ]
     for rotulo, acao, icone in itens:
@@ -63,6 +67,8 @@ def tela_menu() -> None:
                 ir("historico", empilhar=False)
             elif acao == "grupos":
                 ir("grupos", empilhar=False)
+            elif acao == "amigos":
+                ir("amigos", empilhar=False)
 
     st.divider()
     _escolher_tema("tema_menu")
@@ -140,6 +146,37 @@ def tela_configuracoes() -> None:
         st.toast("Alterações salvas.")
         st.rerun()
 
+    _seguranca(u)
+
     st.divider()
     if st.button("Sair da conta", key="cfg_sair", use_container_width=True):
         sair_da_conta()
+
+
+def _seguranca(u) -> None:
+    st.markdown("## Senha e segurança")
+    repo = repositorio()
+    token = st.session_state.get("token_sessao")
+    with st.expander("Trocar senha"):
+        with st.form("form_trocar_senha", border=False, clear_on_submit=True):
+            atual = st.text_input("Senha atual", type="password")
+            nova = st.text_input("Senha nova", type="password", placeholder="Mínimo de 8 caracteres")
+            repetir = st.text_input("Repita a senha nova", type="password")
+            if st.form_submit_button("Trocar senha", type="primary", use_container_width=True):
+                if nova != repetir:
+                    st.error("As duas senhas novas não são iguais.")
+                else:
+                    try:
+                        repo.trocar_senha(u.email, atual, nova)
+                    except ErroCadastro as erro:
+                        st.error(str(erro))
+                    else:
+                        repo.encerrar_sessoes(u.email, exceto=token)
+                        st.success("Senha trocada. Os outros aparelhos foram desconectados.")
+    if st.button("Gerar novo código de recuperação", key="cfg_codigo", use_container_width=True):
+        st.session_state["codigo_recuperacao_novo"] = repo.gerar_codigo_recuperacao(u.email)
+        ir("codigo_recuperacao")
+    st.caption("O código serve para criar uma senha nova se você esquecer a atual. Gerar outro invalida o anterior.")
+    if st.button("Desconectar os outros aparelhos", key="cfg_sair_outros", use_container_width=True):
+        repo.encerrar_sessoes(u.email, exceto=token)
+        st.toast("Pronto: só este aparelho continua conectado.")

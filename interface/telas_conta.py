@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import streamlit as st
 
 from recomendador.preferencias import GENEROS_APP, mascara_generos
@@ -9,8 +11,11 @@ from recomendador.usuarios import (
     OPCOES_AUDIO, OPCOES_IDIOMA, OPCOES_LOCAL, OPCOES_PAIS, OPCOES_TIPO, ErroCadastro, Usuario,
 )
 
+from recomendador.usuarios import MINUTOS_CODIGO_EMAIL
+
 from .base import buscar_filmes, entrar_na_conta, ir, logo_base64, recursos, repositorio, salvar_usuario, usuario, voltar
-from .componentes import URL_POSTER, aviso_base_exemplo, cabecalho, campo_busca, cor_poster, esc, md, normalizar, rotulo_filme, tema, titulo
+from .email_envio import email_configurado, enviar_codigo
+from .componentes import URL_POSTER, aviso_base_exemplo, cabecalho, campo_busca, cor_poster, esc, marca, md, normalizar, rotulo_filme, tema, titulo
 
 CONTA_DEMO = {"nome": "Ana", "email": "demo@claquete.app", "senha": "claquete123", "cidade": "Belo Horizonte"}
 
@@ -34,7 +39,7 @@ def tela_cadastro() -> None:
     st.divider()
     if st.button("Entrar com a conta de demonstração", use_container_width=True, key="demo"):
         _entrar_demo()
-    st.caption("A cidade serve para mostrar cinemas perto de você. Use só dados de teste: o app guarda as contas neste computador.")
+    st.caption("A cidade serve para mostrar cinemas perto de você. Use só dados de teste: o app guarda as contas no servidor dele.")
 
 
 def _formulario_cadastro() -> None:
@@ -65,6 +70,7 @@ def _formulario_cadastro() -> None:
         except ErroCadastro as erro:
             st.error(str(erro))
             return
+        st.session_state["codigo_recuperacao_novo"] = repositorio().gerar_codigo_recuperacao(u.email)
         entrar_na_conta(u, primeiro_acesso=True)
 
 
@@ -72,29 +78,122 @@ def _formulario_entrar() -> None:
     with st.form("form_entrar"):
         email = st.text_input("E-mail", placeholder="voce@email.com")
         senha = st.text_input("Senha", type="password", placeholder="Sua senha")
+        manter = st.checkbox("Manter conectado neste aparelho", value=True)
         enviar = st.form_submit_button("Entrar", type="primary", use_container_width=True)
     if st.button("Esqueci minha senha", type="tertiary", key="esqueci"):
-        st.info("A recuperação de senha ainda não está disponível nesta versão.")
+        ir("recuperar")
     if enviar:
         try:
             u = repositorio().entrar(email, senha)
         except ErroCadastro as erro:
             st.error(str(erro))
             return
-        entrar_na_conta(u, primeiro_acesso=not u.generos and not u.assistidos)
+        entrar_na_conta(u, primeiro_acesso=not u.generos and not u.assistidos, manter=manter)
+
+
+AMIGOS_DEMO = [  # contas fictícias para mostrar os amigos na conta de demonstração
+    {"nome": "Lucas", "email": "lucas@demo.claquete.app", "generos": ["Ação", "Ficção científica"], "fatia": (6, 18)},
+    {"nome": "Bia", "email": "bia@demo.claquete.app", "generos": ["Comédia", "Romance"], "fatia": (12, 26)},
+]
 
 
 def _entrar_demo() -> None:
     repo = repositorio()
+    _, _, _, populares = recursos()
     try:
         u = repo.entrar(CONTA_DEMO["email"], CONTA_DEMO["senha"])
     except ErroCadastro:
         u = repo.cadastrar(CONTA_DEMO["nome"], CONTA_DEMO["email"], CONTA_DEMO["senha"], cidade=CONTA_DEMO["cidade"])
-        _, _, _, populares = recursos()
         u.generos = ["Drama", "Suspense", "Ficção científica", "Comédia"]
         u.assistidos = populares[:6]
         repo.salvar(u)
-    entrar_na_conta(u, primeiro_acesso=False)
+    for amigo in AMIGOS_DEMO:
+        if repo.carregar(amigo["email"]) is None:
+            import secrets
+            a = repo.cadastrar(amigo["nome"], amigo["email"], secrets.token_urlsafe(16))
+            a.generos = amigo["generos"]
+            inicio, fim = amigo["fatia"]
+            a.notas = {str(m): float(4 + (k % 3) / 2) for k, m in enumerate(populares[inicio:fim])}
+            repo.salvar(a)
+        if amigo["email"] not in repo.carregar(CONTA_DEMO["email"]).amigos:
+            repo.pedir_amizade(amigo["email"], CONTA_DEMO["email"])
+            repo.responder_pedido(CONTA_DEMO["email"], amigo["email"], aceitar=True)
+    entrar_na_conta(repo.carregar(CONTA_DEMO["email"]), primeiro_acesso=False)
+
+
+# ----------------------------------------------------------------- esqueci minha senha
+def tela_recuperar() -> None:
+    md(marca())
+    col, _ = st.columns([2, 3])
+    with col:
+        if st.button("← Voltar", key="voltar_recuperar", use_container_width=True):
+            voltar("cadastro")
+    titulo("Esqueci<br>minha senha", "Crie uma senha nova com um código. Você continua com as mesmas notas, grupos e histórico.")
+    repo = repositorio()
+    email = st.text_input("E-mail da conta", placeholder="voce@email.com", key="rec_email")
+
+    if email_configurado():
+        if st.button("Enviar código por e-mail", key="rec_enviar", use_container_width=True):
+            ultimo = st.session_state.get("rec_ultimo_envio", 0)
+            if not email.strip():
+                st.error("Digite o e-mail da conta.")
+            elif time.time() - ultimo < 60:
+                st.warning("Espere um minuto antes de pedir outro código.")
+            else:
+                st.session_state["rec_ultimo_envio"] = time.time()
+                codigo = repo.pedir_codigo_email(email)
+                if codigo:
+                    conta = repo.carregar(email)
+                    try:
+                        enviar_codigo(email.strip(), conta.nome, codigo, MINUTOS_CODIGO_EMAIL)
+                    except Exception:
+                        st.error("Não conseguimos enviar o e-mail agora. Tente de novo mais tarde ou use o seu código de recuperação.")
+                        return
+                # mesma mensagem com ou sem conta, para não revelar quem está cadastrado
+                st.success(f"Se existir uma conta com esse e-mail, enviamos um código de 6 números. Ele vale por {MINUTOS_CODIGO_EMAIL} minutos.")
+        st.caption("Não recebeu? Olhe a caixa de spam. Você também pode usar o código de recuperação que apareceu quando criou a conta.")
+    else:
+        st.caption("Digite o código de recuperação que apareceu quando você criou a conta (ex.: ABCD-EFGH-JKLM).")
+
+    with st.form("form_recuperar"):
+        rotulo = "Código do e-mail ou código de recuperação" if email_configurado() else "Código de recuperação"
+        codigo = st.text_input(rotulo, placeholder="123456 ou ABCD-EFGH-JKLM" if email_configurado() else "ABCD-EFGH-JKLM")
+        nova = st.text_input("Senha nova", type="password", placeholder="Mínimo de 8 caracteres")
+        repetir = st.text_input("Repita a senha nova", type="password")
+        enviar = st.form_submit_button("Criar senha nova", type="primary", use_container_width=True)
+    if enviar:
+        if nova != repetir:
+            st.error("As duas senhas não são iguais.")
+            return
+        try:
+            novo_codigo = repo.redefinir_senha(email, codigo, nova)
+        except ErroCadastro as erro:
+            st.error(str(erro))
+            return
+        st.session_state["codigo_recuperacao_novo"] = novo_codigo
+        st.session_state["senha_redefinida"] = True
+        entrar_na_conta(repo.carregar(email), primeiro_acesso=False, depois="codigo_recuperacao")
+
+
+def tela_codigo_recuperacao() -> None:
+    """Mostra uma única vez o código que permite criar uma senha nova sem e-mail."""
+    codigo = st.session_state.get("codigo_recuperacao_novo")
+    onboarding = st.session_state["params"].get("onboarding", False)
+    if not codigo:
+        ir("grupo", empilhar=False)
+    if st.session_state.pop("senha_redefinida", False):
+        st.success("Pronto! Sua senha foi trocada e os outros aparelhos foram desconectados.")
+    titulo("Guarde seu<br>código de recuperação",
+           "Com ele você cria uma senha nova se esquecer a atual, mesmo sem acesso ao e-mail.")
+    with st.container(key="cartao_codigo_recuperacao"):
+        st.code(codigo, language=None)
+    st.caption("Ele aparece só agora: toque no ícone de copiar, anote em um lugar seguro ou tire um print. "
+               "Se perder, gere outro em Configurações.")
+    if st.button("Já guardei o código", type="primary", use_container_width=True, key="codigo_guardado"):
+        st.session_state.pop("codigo_recuperacao_novo", None)
+        if onboarding:
+            ir("generos", empilhar=False, onboarding=True)
+        ir("grupo", empilhar=False)
 
 
 # ----------------------------------------------------------------- etapas do primeiro acesso

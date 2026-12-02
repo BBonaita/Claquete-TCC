@@ -13,7 +13,7 @@ from recomendador.agregacao import DESCRICOES, ESTRATEGIAS
 from recomendador.grupo import recomendar_para_grupo
 from recomendador.preferencias import aplicar_bonus_generos
 
-from .base import buscar_filmes, ir, recursos, salvar_usuario, usuario, voltar
+from .base import buscar_filmes, ir, recarregar_usuario, recursos, repositorio, salvar_usuario, usuario, voltar
 from .estilo import CORES_STREAMING, css_streamings
 from .componentes import (
     avatar, aviso_base_exemplo, barras_notas, cabecalho, campo_busca, chips, creditos, esc, generos_do_filme, md,
@@ -31,7 +31,8 @@ def membros() -> list[dict]:
     u = usuario()
     lista = [{"nome": u.nome, "avaliacoes": u.avaliacoes(), "generos": u.generos, "eh_usuario": True}]
     for c in st.session_state["convidados"]:
-        lista.append({"nome": c["nome"], "avaliacoes": c["avaliacoes"], "generos": [], "eh_usuario": False})
+        lista.append({"nome": c["nome"], "avaliacoes": c["avaliacoes"], "generos": c.get("generos", []),
+                      "eh_usuario": False, "conta": c.get("conta")})
     return lista
 
 
@@ -54,6 +55,8 @@ def tela_grupo() -> None:
     for i, m in enumerate(membros()):
         n = len(m["avaliacoes"])
         status = "Ainda não avaliou" if not n else ("1 filme avaliado" if n == 1 else f"{n} filmes avaliados")
+        if m.get("conta"):
+            status = f"Conta do Claquete · {status.lower()}"
         with st.container(key=f"cartao_membro_{i}"):
             c1, c2, c3 = st.columns([4, 2, 1] if not m["eh_usuario"] else [5, 2, 0.01], vertical_alignment="center")
             with c1:
@@ -64,8 +67,9 @@ def tela_grupo() -> None:
                     f'<div style="font-size:12px;color:var(--mut)">{status}</div></div></div>'
                 )
             with c2:
-                if st.button("Editar" if n else "Avaliar", key=f"avaliar_{i}", type="tertiary"):
-                    ir("avaliar", indice=i, visita=time.time())
+                if not m.get("conta"):  # amigos entram com as notas da própria conta
+                    if st.button("Editar" if n else "Avaliar", key=f"avaliar_{i}", type="tertiary"):
+                        ir("avaliar", indice=i, visita=time.time())
             if not m["eh_usuario"]:
                 with c3:
                     if st.button("✕", key=f"remover_{i}", help=f"Tirar {m['nome']} do grupo", type="tertiary"):
@@ -93,6 +97,8 @@ def tela_grupo() -> None:
             if escolhida:
                 adicionar_convidado(escolhida)
                 st.rerun()
+
+        _amigos_no_grupo()
 
     if st.session_state["convidados"]:
         with st.expander("Salvar este grupo em Meus grupos"):
@@ -131,6 +137,43 @@ def tela_grupo() -> None:
         ir("estrategia")
 
 
+def _amigos_no_grupo() -> None:
+    """Amigos com conta no Claquete entram no grupo com as notas deles."""
+    u = recarregar_usuario()
+    repo = repositorio()
+    no_grupo = {c.get("conta") for c in st.session_state["convidados"]}
+    amigos = [a for a in (repo.carregar(e) for e in u.amigos if e not in no_grupo) if a is not None]
+    if amigos:
+        st.markdown('<p style="font-size:14px;font-weight:600;margin:8px 0 0">Amigos no Claquete</p>', unsafe_allow_html=True)
+        st.caption("Entram com as notas da conta deles, sem precisar avaliar.")
+        por_rotulo = {a.nome if sum(b.nome == a.nome for b in amigos) == 1 else f"{a.nome} ({a.codigo_amigo})": a for a in amigos}
+        escolhido = st.pills(
+            "Amigos no Claquete", list(por_rotulo), selection_mode="single",
+            key=f"w_amigos_{len(st.session_state['convidados'])}", label_visibility="collapsed",
+        )
+        if escolhido:
+            adicionar_amigo(por_rotulo[escolhido].email)
+            st.rerun()
+    pendentes = len(u.pedidos_recebidos)
+    rotulo = f"Encontrar amigos no Claquete ({pendentes} pedido{'s' if pendentes > 1 else ''})" if pendentes else "Encontrar amigos no Claquete"
+    if st.button(rotulo, key="grupo_achar_amigos", icon=":material/person_add:", type="tertiary"):
+        ir("amigos")
+
+
+def adicionar_amigo(email: str) -> None:
+    """Põe no grupo um amigo com conta: as notas vêm da conta dele, sempre atualizadas."""
+    amigo = repositorio().carregar(email)
+    if amigo is None or email not in usuario().amigos:
+        st.toast("Essa pessoa não está mais na sua lista de amigos.")
+        return
+    if any(c.get("conta") == email for c in st.session_state["convidados"]):
+        return
+    st.session_state["convidados"].append(
+        {"nome": amigo.nome, "avaliacoes": amigo.avaliacoes(), "generos": list(amigo.generos), "conta": email}
+    )
+    st.toast(f"{amigo.nome} entrou com as {len(amigo.avaliacoes())} notas da conta.")
+
+
 def adicionar_convidado(nome: str) -> None:
     """Põe a pessoa no grupo; se ela já estiver salva, vêm junto as notas que ela deu."""
     if any(c["nome"].strip().lower() == nome.strip().lower() for c in st.session_state["convidados"]):
@@ -150,7 +193,8 @@ def salvar_grupo(nome: str) -> None:
         return
     u = usuario()
     membros_salvos = [
-        {"nome": c["nome"], "avaliacoes": {str(m): float(n) for m, n in c["avaliacoes"].items()}}
+        {"nome": c["nome"], "avaliacoes": {} if c.get("conta") else {str(m): float(n) for m, n in c["avaliacoes"].items()},
+         **({"conta": c["conta"]} if c.get("conta") else {})}
         for c in st.session_state["convidados"]
     ]
     u.grupos = [g for g in u.grupos if g["nome"].lower() != nome.lower()] + [{"nome": nome, "membros": membros_salvos}]
@@ -172,6 +216,7 @@ def botao_escolher(movie_id: int, chave: str) -> None:
             "movie_id": int(movie_id),
             "data": datetime.now().strftime("%d/%m/%Y %H:%M"),
             "pessoas": [m["nome"] for m in membros()],
+            "contas": {m["nome"]: m["conta"] for m in membros() if m.get("conta")},
             "media": round(sum(previsao) / len(previsao), 2) if previsao else None,
             "estrategia": ESTRATEGIAS[st.session_state["estrategia"]],
         })
@@ -185,7 +230,7 @@ def tela_avaliar() -> None:
     base, modelo, contagem, populares = recursos()
     i = st.session_state["params"].get("indice", 0)
     lista = membros()
-    if i >= len(lista):
+    if i >= len(lista) or lista[i].get("conta"):  # amigos com conta não são editados aqui
         voltar()
     m = lista[i]
     u = usuario()
@@ -448,7 +493,7 @@ def tela_votacao() -> None:
     opcoes = [m for m in st.session_state["params"].get("opcoes", []) if m in base.filmes.index]
     visita = st.session_state["params"].get("visita", 0)
     cabecalho("votacao")
-    titulo("Hora de<br>votar", "Cada pessoa escolhe o filme que mais quer ver. Empate: vence a maior nota prevista do grupo.")
+    titulo("Hora de<br>votar", "Cada pessoa escolhe o filme que mais quer ver. Se der empate, vocês decidem como desempatar.")
     if not opcoes:
         st.info("Não há opções para votar. Gere as recomendações primeiro.")
         return

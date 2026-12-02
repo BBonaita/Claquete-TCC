@@ -120,19 +120,61 @@ def voltar(padrao: str = "grupo") -> None:
     st.rerun()
 
 
-def entrar_na_conta(u: Usuario, primeiro_acesso: bool) -> None:
+COOKIE_SESSAO = "claquete_sessao"
+
+
+def entrar_na_conta(u: Usuario, primeiro_acesso: bool, manter: bool = True, depois: str | None = None) -> None:
+    """Abre a sessão. Com `manter`, grava um cookie para reconectar se o site for fechado sem querer."""
     st.session_state["usuario"] = u
     st.session_state["tema"] = u.tema
     st.session_state["pilha"] = []
+    st.session_state["token_sessao"] = repositorio().criar_sessao(u.email) if manter else None
+    if depois:
+        ir(depois, empilhar=False)
     if primeiro_acesso:
+        if st.session_state.get("codigo_recuperacao_novo"):
+            ir("codigo_recuperacao", empilhar=False, onboarding=True)
         ir("generos", empilhar=False, onboarding=True)
     ir("grupo", empilhar=False)
 
 
+def restaurar_sessao() -> None:
+    """Na primeira execução de cada visita, reconecta quem marcou "manter conectado"."""
+    if usuario() is not None or st.session_state.get("restauracao_tentada"):
+        return
+    st.session_state["restauracao_tentada"] = True
+    try:
+        token = st.context.cookies.get(COOKIE_SESSAO)
+    except Exception:  # testes sem navegador
+        token = None
+    u = repositorio().usuario_da_sessao(token) if isinstance(token, str) else None
+    if u is None:
+        return
+    st.session_state["usuario"] = u
+    st.session_state["tema"] = u.tema
+    st.session_state["token_sessao"] = token
+    st.session_state["tela"] = "grupo"
+
+
+def recarregar_usuario() -> Usuario | None:
+    """Relê a conta do arquivo (amizades e pedidos podem ter mudado em outro aparelho)."""
+    u = usuario()
+    if u is None:
+        return None
+    atual = repositorio().carregar(u.email)
+    if atual is None:
+        return u
+    for campo in ("amigos", "pedidos_recebidos", "pedidos_enviados", "codigo_amigo"):
+        setattr(u, campo, getattr(atual, campo))
+    return u
+
+
 def sair_da_conta() -> None:
     tema = st.session_state.get("tema", "noturno")
+    repositorio().encerrar_sessao(st.session_state.get("token_sessao"))
     for chave in list(st.session_state.keys()):
         del st.session_state[chave]
     iniciar_estado()
     st.session_state["tema"] = tema
+    st.session_state["restauracao_tentada"] = True  # o cookie antigo continua no pedido desta visita
     st.rerun()
