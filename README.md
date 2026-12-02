@@ -26,7 +26,7 @@ grupos com restrição de disponibilidade em plataformas de streaming no Brasil"
 
 ## Como rodar
 
-Precisa do Python 3.10 ou mais novo.
+Precisa do Python 3.12 ou mais novo (publicação no Python 3.12; desenvolvimento e testes no 3.13).
 
 ```bash
 python -m venv .venv
@@ -67,12 +67,32 @@ do script pode rodar de novo: ele completa os filmes que faltam.
 ### Experimento do TCC
 
 ```bash
-python scripts/rodar_experimento.py
+python scripts/rodar_experimento.py      # métricas por grupo, tabelas e gráficos
+python scripts/testes_estatisticos.py    # Wilcoxon e Friedman
 ```
 
 Resultados em `resultados/`. O protocolo está descrito em
 `recomendador/avaliacao.py`. Não há participantes humanos, só dados públicos e
 anonimizados (Resolução CNS nº 510/2016, art. 1º, parágrafo único).
+
+#### Reproduzir os resultados da monografia
+
+A versão usada no TCC está marcada com a etiqueta `v1.0-tcc` e já traz os
+dados usados: a MovieLens `ml-latest-small` (gerada em 26/09/2018, licença do
+GroupLens, que permite redistribuir nas mesmas condições) e o `data/tmdb_br.json`,
+com a disponibilidade no Brasil coletada em 28/11/2026. Não é preciso baixar
+nem coletar nada de novo (uma coleta nova traria a disponibilidade de outra data).
+
+```bash
+git clone --branch v1.0-tcc https://github.com/BBonaita/Claquete-TCC.git
+cd Claquete-TCC
+pip install -r requirements.txt
+python scripts/rodar_experimento.py
+python scripts/testes_estatisticos.py
+```
+
+Com a semente 42, `resultados/resultados_por_grupo.csv` sai igual ao do
+repositório (SHA-256 começando com `93787e322525534f`).
 
 ### Testes
 

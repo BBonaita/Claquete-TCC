@@ -56,7 +56,7 @@ def tela_grupo() -> None:
         n = len(m["avaliacoes"])
         status = "Ainda não avaliou" if not n else ("1 filme avaliado" if n == 1 else f"{n} filmes avaliados")
         if m.get("conta"):
-            status = f"Conta do Claquete · {status.lower()}"
+            status = f"Conta do Claquete · {status.lower()}" if n else "Conta do Claquete · ainda não avaliou filmes na conta"
         with st.container(key=f"cartao_membro_{i}"):
             c1, c2, c3 = st.columns([4, 2, 1] if not m["eh_usuario"] else [5, 2, 0.01], vertical_alignment="center")
             with c1:
@@ -171,7 +171,11 @@ def adicionar_amigo(email: str) -> None:
     st.session_state["convidados"].append(
         {"nome": amigo.nome, "avaliacoes": amigo.avaliacoes(), "generos": list(amigo.generos), "conta": email}
     )
-    st.toast(f"{amigo.nome} entrou com as {len(amigo.avaliacoes())} notas da conta.")
+    n = len(amigo.avaliacoes())
+    if n:
+        st.toast(f"{amigo.nome} entrou com {'a nota' if n == 1 else f'as {n} notas'} da conta.")
+    else:
+        st.toast(f"{amigo.nome} ainda não avaliou filmes na conta. Até avaliar, o app usa a nota média do público para essa pessoa.")
 
 
 def adicionar_convidado(nome: str) -> None:

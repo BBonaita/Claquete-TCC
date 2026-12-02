@@ -1,0 +1,8 @@
+teste,metrica,estrategia,p,melhorou,igual,piorou,condicao,maior_diferenca
+wilcoxon,precisao_assistivel@k,media,5.9125076644288965e-114,0.85625,0.14375,0.0,,
+wilcoxon,precisao_assistivel@k,menor_infelicidade,8.957764349544165e-115,0.8625,0.1375,0.0,,
+wilcoxon,precisao_assistivel@k,maioria,5.61056687482664e-115,0.86375,0.13625,0.0,,
+friedman,precisao_assistivel@k,,0.5818472760697042,,,,sem_restricao,0.0020416666666666083
+friedman,precisao_assistivel@k,,0.0029715431450997,,,,com_restricao,0.0034958333333329206
+friedman,ndcg_min@k,,0.4850504833179483,,,,sem_restricao,0.002581716916633392
+friedman,ndcg_min@k,,0.34220667022624024,,,,com_restricao,0.0019376678361490533

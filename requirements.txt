@@ -3,5 +3,6 @@ numpy>=1.26
 streamlit>=1.67
 requests>=2.31
 matplotlib>=3.8
+scipy>=1.11
 pytest>=8.0
 truststore>=0.10
