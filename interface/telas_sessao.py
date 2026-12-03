@@ -464,7 +464,7 @@ def tela_resultado() -> None:
     link = base.detalhes_do_filme(top.movie_id).get("link_justwatch")
     do_grupo = sorted(top.streamings & assinaturas)
     if link and do_grupo:
-        st.link_button(f"▶  Assistir no {do_grupo[0]}", link, use_container_width=True)
+        st.link_button("Consultar onde assistir", link, icon=":material/open_in_new:", use_container_width=True)
 
     if len(recs) > 1:
         md('<h2 style="margin:20px 0 14px">Outras opções</h2>')

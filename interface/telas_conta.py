@@ -28,6 +28,9 @@ def tela_cadastro() -> None:
         '<span style="font-family:\'Bebas Neue\',sans-serif;font-size:42px;letter-spacing:2px;line-height:1">Claquete</span>'
         '<span class="cq-sub">O filme certo para o seu grupo</span></div>'
     )
+    if st.button("Entrar com a conta de demonstração", icon=":material/play_circle:", use_container_width=True, key="demo"):
+        _entrar_demo()
+    st.caption("Para conhecer o app sem criar conta. Ou crie a sua conta ou entre abaixo.")
     aba = st.segmented_control(
         "Acesso", ["Criar conta", "Entrar"], default="Criar conta", key="aba_acesso", label_visibility="collapsed", width="stretch"
     )
@@ -37,8 +40,6 @@ def tela_cadastro() -> None:
         _formulario_cadastro()
 
     st.divider()
-    if st.button("Entrar com a conta de demonstração", use_container_width=True, key="demo"):
-        _entrar_demo()
     st.caption("A cidade serve para mostrar cinemas perto de você. Use só dados de teste: o app guarda as contas no servidor dele.")
 
 
@@ -181,6 +182,7 @@ def tela_codigo_recuperacao() -> None:
     onboarding = st.session_state["params"].get("onboarding", False)
     if not codigo:
         ir("grupo", empilhar=False)
+    md(marca())
     if st.session_state.pop("senha_redefinida", False):
         st.success("Pronto! Sua senha foi trocada e os outros aparelhos foram desconectados.")
     titulo("Guarde seu<br>código de recuperação",
